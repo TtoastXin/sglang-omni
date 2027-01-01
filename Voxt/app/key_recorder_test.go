@@ -46,11 +46,16 @@ func TestKeyRecorder(t *testing.T) {
 	if noteKeys(a) != "Control+Shift+Command+K" || a.keyRec.ID != "" || !hasExact(tt, "⌃⇧⌘K") {
 		t.Fatalf("saved %q, %+v", noteKeys(a), a.keyRec)
 	}
-	clickControl(t, tt, "Save a note ⌃⇧⌘K")
+}
+
+func TestInterfaceSizeDuringRecording(t *testing.T) {
+	a, tt, _ := shortcutsTester(t)
+	clickControl(t, tt, "Transcribe Right ⌥")
 	tt.Key(ui.Cmd, ui.KeyMinus)
 	frames(tt)
-	if !strings.HasSuffix(noteKeys(a), "+-") || a.prefs.Appearance.Scale != 1 {
-		t.Fatalf("recording the size shortcut saved %q at scale %g", noteKeys(a), a.prefs.Appearance.Scale)
+	want, _ := pressedKeys(ui.InputEvent{Mods: ui.Cmd, Key: ui.KeyMinus})
+	if got := a.settings.Get().Features.Transcribe.Hotkeys[0].Keys; got != want || a.keyRec.ID != "" || a.prefs.Appearance.Scale != 1 {
+		t.Fatalf("recording the size shortcut saved %q, want %q, recorder %+v, scale %g", got, want, a.keyRec, a.prefs.Appearance.Scale)
 	}
 }
 
@@ -163,16 +168,16 @@ func TestInterfaceSizeYieldsToHotkeys(t *testing.T) {
 	a.saveScaleKey(scaleReset, custom.Keys)
 	a.updateSettings(func(s *settings.Settings) {
 		s.Features.SGLive.On = true
-		s.Features.SGLive.StopShortcut = custom
+		s.Features.SGLive.Shortcut = custom
 	})
 	frames(tt)
 	tt.Key(ui.Cmd|ui.Alt, ui.KeyU)
 	frames(tt)
-	if a.prefs.Appearance.Scale != 1.05 || a.prefs.Features.SGLive.StopShortcut != custom ||
+	if a.prefs.Appearance.Scale != 1.05 || a.prefs.Features.SGLive.Shortcut != custom ||
 		a.shortcutsSettingsModel().ScaleKeys[2].Problem == "" || len(a.sheetModel().Window.Rows) != 1 {
-		t.Fatalf("SGLive stop should win: %g, %+v", a.prefs.Appearance.Scale, a.scaleShortcuts())
+		t.Fatalf("SGLive should win: %g, %+v", a.prefs.Appearance.Scale, a.scaleShortcuts())
 	}
-	a.updateSettings(func(s *settings.Settings) { s.Features.SGLive.StopShortcut = settings.Hotkey{} })
+	a.updateSettings(func(s *settings.Settings) { s.Features.SGLive.Shortcut = settings.Hotkey{} })
 	frames(tt)
 	tt.Key(ui.Cmd|ui.Alt, ui.KeyU)
 	frames(tt)
@@ -230,13 +235,13 @@ func TestInterfaceSizeBindings(t *testing.T) {
 	check(custom, defaults[2], defaults[3])
 	a.updateSettings(func(s *settings.Settings) {
 		s.Features.SGLive.On = true
-		s.Features.SGLive.StopShortcut = settings.Hotkey{Keys: savedKey, Trigger: settings.TriggerTap}
+		s.Features.SGLive.Shortcut = settings.Hotkey{Keys: savedKey, Trigger: settings.TriggerTap}
 	})
 	check(defaults[2], defaults[3])
 	if rows := a.sheetModel().Window.Rows; len(rows) != 2 {
 		t.Fatalf("sheet includes a displaced key: %+v", rows)
 	}
-	a.updateSettings(func(s *settings.Settings) { s.Features.SGLive.StopShortcut = settings.Hotkey{} })
+	a.updateSettings(func(s *settings.Settings) { s.Features.SGLive.Shortcut = settings.Hotkey{} })
 	check(custom, defaults[2], defaults[3])
 	a.recordKeys(a.shortcutsSettingsModel().ScaleKeys[0].Key.ID)
 	a.pressKeys(deleteKeys, true)
